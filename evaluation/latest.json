@@ -1,0 +1,25 @@
+{
+  "dataset_size": 48,
+  "routing_accuracy": 1.0,
+  "tool_routing_accuracy": 1.0,
+  "categories": [
+    "knowledge",
+    "model_term",
+    "prompt_injection",
+    "refusal",
+    "report",
+    "report_generation",
+    "ticket",
+    "troubleshoot",
+    "write_confirmation"
+  ],
+  "mode": "live-retrieval-comparison",
+  "generated_at": "2026-07-20T16:41:12.925100+00:00",
+  "retrieval_examples": 20,
+  "citation_coverage": 1.0,
+  "recall_at_5": {
+    "dense": 0.9,
+    "hybrid_rrf": 1.0,
+    "hybrid_rrf_rerank": 0.85
+  }
+}

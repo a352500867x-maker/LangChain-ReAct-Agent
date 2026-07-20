@@ -1,0 +1,1 @@
+"""RoboCare AI backend application."""

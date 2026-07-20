@@ -1,0 +1,44 @@
+name: real-model-evaluation
+
+on:
+  workflow_dispatch:
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    env:
+      AI_PROVIDER: dashscope
+      AI_API_KEY: ${{ secrets.AI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate secret
+        run: test -n "$AI_API_KEY"
+      - run: cp .env.example .env
+      - name: Start full stack and seed knowledge
+        run: docker compose up -d --build
+      - name: Wait for knowledge indexing
+        run: |
+          for i in {1..90}; do
+            ready=$(curl -fsS -X POST http://localhost:8000/api/v1/auth/login \
+              -H 'Content-Type: application/json' \
+              -d '{"email":"admin@robocare.ai","password":"Admin123!"}' \
+              | python -c 'import json,sys; print(json.load(sys.stdin)["access_token"])') || true
+            if [ -n "$ready" ]; then
+              count=$(curl -fsS http://localhost:8000/api/v1/admin/documents \
+                -H "Authorization: Bearer $ready" \
+                | python -c 'import json,sys; print(sum(x["status"] == "ready" for x in json.load(sys.stdin)))')
+              [ "$count" -ge 6 ] && exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+      - name: Compare retrieval strategies
+        run: docker compose exec -T api python evaluation/run_eval.py --retrieval
+      - run: docker compose cp api:/app/evaluation/latest.json evaluation/model-latest.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: real-model-evaluation
+          path: evaluation/model-latest.json
+      - if: always()
+        run: docker compose down -v

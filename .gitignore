@@ -40,16 +40,19 @@ logs/
 # Runtime generated data
 # =========================
 chroma_db/
+robocare.db
+storage/uploads/*
+!storage/uploads/.gitkeep
+frontend/node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+assets/demo-frames/
 
 # Optional: if you later generate temp reports locally
 tmp/
 temp/
 *.tmp
-
-# =========================
-# Streamlit
-# =========================
-.streamlit/secrets.toml
 
 # =========================
 # IDE / Editor

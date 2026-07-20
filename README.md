@@ -1,217 +1,242 @@
 <div align="center">
 
-# LangChain ReAct Agent · 智能客服
+# 智扫通 · RoboCare AI
 
-**基于 LangChain + ReAct 范式 + RAG 检索增强的智能客服系统，以扫地机器人为示例场景**
+**可追踪、可评测、可运营的扫地机器人智能服务台**
 
-[![Python](https://img.shields.io/badge/Python-3.10+-blue)](https://www.python.org/)
-&nbsp;
-[![LangChain](https://img.shields.io/badge/LangChain-0.3-green)](https://www.langchain.com/)
-&nbsp;
-[![LangGraph](https://img.shields.io/badge/LangGraph-0.2-orange)](https://github.com/langchain-ai/langgraph)
-&nbsp;
-[![Streamlit](https://img.shields.io/badge/Streamlit-1.40-red)](https://streamlit.io/)
-&nbsp;
-[![License](https://img.shields.io/badge/License-MIT-yellow)](./LICENSE)
+LangGraph · Hybrid RAG · FastAPI · Vue 3 · PostgreSQL · Qdrant · Celery
 
 </div>
 
 ---
 
-## 项目简介
+![智扫通登录、对话、Agent 轨迹与引用抽屉演示](assets/robocare-demo.gif)
 
-基于 LangChain 框架实现的 **ReAct（Reasoning + Acting）Agent**，集成 RAG 检索增强、多工具调用和动态提示词切换。系统能根据用户意图自动判断任务类型（知识问答 / 报告生成），调用合适的工具和知识库完成推理，并通过 Streamlit 流式界面实时展示 Agent 的思考与执行过程。
+## 项目定位
 
-## 效果展示
+智扫通不是只有一个聊天框的 RAG Demo。它围绕扫地机器人售后场景，完成了用户咨询、知识检索、故障诊断、月度报告、人工确认工单和知识库运营闭环，并为每次 Agent 执行保留可追踪事件与资料引用。
 
-<div align="center">
+项目面向 AI 应用开发实习岗位，重点体现三类能力：
 
-<img src="assets/chat1.png" alt="问答界面" width="85%">
+- **Agent 工程**：LangGraph 显式状态图承载路由、工具执行、引用整理与回复准备；知识/故障分支使用受控 ReAct，报告采用确定性流程，写操作要求用户确认。
+- **RAG 质量**：Qdrant Dense + BM25 双路召回、RRF 融合、可选 Qwen3-Rerank、页码级引用与回归评测。
+- **完整交付**：FastAPI、JWT/RBAC、PostgreSQL、Redis/Celery、Vue 3、SSE、Prometheus、测试、CI 与 Docker Compose。
 
-*图1. 普通问答 — RAG 检索知识库回复*
+## 产品能力
 
-&nbsp;
+| 模块 | 能力 |
+| --- | --- |
+| 智能客服 | 知识问答、故障诊断、逐字流式回答、多轮会话 |
+| Agent 轨迹 | 展示意图、工具名称、执行状态、结果数量与耗时，不暴露隐藏思维链 |
+| 资料引用 | 文件、页码、片段、相关分数，可在侧边抽屉核验 |
+| 使用报告 | 基于设备真实记录的确定性数据查询与结构化报告生成 |
+| 售后工单 | 写操作二次确认，创建后返回可追踪工单编号 |
+| 知识运营 | 管理员上传、SHA-256 去重、异步索引、任务状态、失败重试与删除 |
+| 可观测性 | JSON 日志、Request/Trace/Run ID、Prometheus 指标、可选 LangSmith |
+| 评测 | 48 条中文样本，覆盖路由、三档 Recall@5 对比、型号术语、拒答、提示注入与写操作确认 |
 
-<img src="assets/chat2.png" alt="工具调用" width="85%">
+## 架构
 
-*图2. Agent 工具调用 — 实时展示推理与工具执行链路*
-
-&nbsp;
-
-<img src="assets/chat3.png" alt="工具调用详情" width="85%">
-
-*图3. 工具调用详情 — 多步推理与中间结果可视化*
-
-&nbsp;
-
-
-</div>
-
-## 技术架构
-
-<div align="center">
-
-```
-用户输入 (Streamlit)
-      │
-      ▼
-┌─────────────────────────────────────────┐
-│            ReAct Agent                   │
-│                                          │
-│  ┌──────────┐    ┌──────────────────┐   │
-│  │ Thought  │───→│     Action       │   │
-│  │ (推理)    │    │ (工具调用 / RAG)  │   │
-│  └──────────┘    └────────┬─────────┘   │
-│       ↑                   │              │
-│       └─── Observation ◄──┘              │
-│                                          │
-│   Middleware: 工具监控 · 动态提示词切换    │
-└─────────────────────────────────────────┘
-      │                │              │
-      ▼                ▼              ▼
-┌──────────┐   ┌────────────┐  ┌──────────┐
-│   RAG    │   │   Tools    │  │  Prompt  │
-│  Chroma  │   │ 天气/用户   │  │  动态切换  │
-│ 向量检索  │   │ 数据/报告   │  │  模板管理  │
-└──────────┘   └────────────┘  └──────────┘
+```mermaid
+flowchart LR
+    Vue[Vue 3 用户端 / 管理端] -->|JWT + SSE| API[FastAPI]
+    API --> Graph[LangGraph 显式状态图]
+    Graph --> QA[受控 ReAct 知识问答 / 故障诊断]
+    Graph --> Report[确定性使用报告]
+    Graph --> Ticket[确认后创建工单]
+    QA --> RAG[Dense + BM25 + RRF + Rerank]
+    RAG --> Qdrant[(Qdrant)]
+    API --> PG[(PostgreSQL)]
+    API --> Redis[(Redis)]
+    Redis --> Worker[Celery Worker]
+    Worker --> Qdrant
+    Graph --> Model[Qwen / OpenAI-compatible]
 ```
 
-</div>
+核心执行流程：
 
-### 核心特性
+```mermaid
+flowchart TD
+    Start[收到用户问题] --> Intent[意图识别]
+    Intent -->|知识 / 故障| ReAct[受控 ReAct]
+    ReAct --> Search[Dense + BM25 检索]
+    Search --> Cite[引用整理]
+    Intent -->|使用报告| Report[确定性数据查询]
+    Intent -->|售后工单| Confirm{用户已确认?}
+    Confirm -->|否| Preview[仅预览，不写库]
+    Confirm -->|是| Ticket[创建工单]
+    Cite --> Answer[流式回复]
+    Report --> Answer
+    Preview --> Answer
+    Ticket --> Answer
+```
 
-| 特性 | 说明 |
-|---|---|
-| **ReAct 范式** | Thought → Action → Observation 循环，Agent 自主推理并决定调用哪个工具 |
-| **RAG 检索增强** | Chroma 向量库 + DashScope Embedding，MD5 文件去重，支持 txt/pdf 混合加载 |
-| **多工具调用** | 天气查询 / 用户定位 / 外部数据检索 / 报告上下文填充，Agent 按需自动选择 |
-| **动态提示词切换** | Middleware 根据运行时上下文自动切换「普通问答」与「报告生成」两套 System Prompt |
-| **流式对话界面** | Streamlit 构建，支持流式逐字输出、历史消息留存、Agent 推理过程可见 |
-| **模块化结构** | Agent / RAG / Model / Tools / Middleware 独立模块，配置 YAML 驱动 |
+更完整的取舍说明见 [架构文档](docs/architecture.md)，可重复证据见 [交付验收记录](docs/acceptance.md)，面试讲解方式见 [面试提纲](docs/interview-guide.md)。
 
-## 技术栈
+## 快速启动
 
-| 层级 | 技术 |
-|---|---|
-| LLM | 通义千问（DashScope / ChatTongyi） |
-| Agent 框架 | LangChain + LangGraph |
-| 向量数据库 | Chroma |
-| 文档处理 | PyPDF + RecursiveCharacterTextSplitter |
-| 前端 | Streamlit |
-| 配置 | YAML 驱动（Agent / RAG / Chroma / Prompts） |
+### Docker Compose（推荐）
 
-## 快速开始
-
-### 环境要求
-
-- **Python** ≥ 3.10
-- **DashScope API Key**（[阿里云百炼](https://bailian.console.aliyun.com/) 申请）
-
-### 1. 克隆仓库
+需要 Docker 与 Docker Compose。
 
 ```bash
-git clone https://github.com/lhh737/LangChain-ReAct-Agent.git
-cd LangChain-ReAct-Agent
+cp .env.example .env
 ```
 
-### 2. 安装依赖
+如需完全离线体验，将 `.env` 中的模型配置改为：
+
+```env
+AI_PROVIDER=fake
+```
+
+使用通义千问时保留 `AI_PROVIDER=dashscope` 并设置：
+
+```env
+AI_API_KEY=你的百炼APIKey
+```
+
+启动所有服务：
 
 ```bash
-pip install -r requirements.txt
+docker compose up --build
 ```
 
-### 3. 配置 API Key
+访问：
 
-参考 `.env.example`，设置阿里云百炼 API Key：
+- Web 产品端：http://localhost:8080
+- OpenAPI 文档：http://localhost:8000/docs
+- 健康检查：http://localhost:8000/health
+- Prometheus 指标：http://localhost:8000/metrics
+
+演示账号：
+
+| 角色 | 邮箱 | 密码 |
+| --- | --- | --- |
+| 用户 | `demo@robocare.ai` | `Demo123!` |
+| 管理员 | `admin@robocare.ai` | `Admin123!` |
+
+> 演示密码只用于本地种子数据，公开部署前必须修改。
+
+### 本地开发
+
+后端要求 Python 3.12：
 
 ```bash
-# Linux / macOS
-export DASHSCOPE_API_KEY="your-api-key"
-
-# Windows (CMD)
-set DASHSCOPE_API_KEY=your-api-key
+python -m venv .venv
+.venv/Scripts/activate
+pip install -e ".[dev]"
+alembic upgrade head
+uvicorn app.main:app --app-dir backend --reload
 ```
 
-> 申请地址：[阿里云百炼控制台](https://bailian.console.aliyun.com/)
-
-### 4. 初始化知识库（首次运行）
+前端要求 Node.js LTS：
 
 ```bash
-python -c "from rag.vector_store import VectorStoreService; VectorStoreService().load_document()"
+cd frontend
+npm install
+npm run dev
 ```
 
-### 5. 启动应用
+本地运行 Qdrant 与 Redis 时可以只启动基础服务：
 
 ```bash
-streamlit run app.py
+docker compose up postgres redis qdrant
 ```
 
-浏览器自动打开  http://localhost:8501
+## API 与 SSE 协议
 
-### 验证运行
+主要接口：
 
-启动后在聊天框输入以下测试问题：
+- `POST /api/v1/auth/register|login|refresh`
+- `GET|POST /api/v1/conversations`
+- `GET /api/v1/conversations/{id}/messages`
+- `POST /api/v1/chat/stream`
+- `POST /api/v1/feedback`
+- `GET|POST|DELETE /api/v1/admin/documents`
+- `GET /api/v1/admin/jobs/{id}`
 
-- *扫地机器人有哪些主要功能？*（RAG 知识库问答）
-- *如果机器人无法正常回充，该如何处理？*（故障排查）
-- *请根据用户数据生成一份个性化使用报告*（报告生成 + 工具调用）
+聊天接口使用固定 SSE 事件：
 
-## 项目结构
-
-```
-LangChain-ReAct-Agent/
-│
-├── agent/                          # Agent 核心
-│   ├── react_agent.py              #   ReAct Agent 主逻辑（流式执行）
-│   └── tools/
-│       ├── agent_tools.py          #   工具函数（RAG检索/天气/用户数据/报告）
-│       └── middleware.py           #   中间件（工具监控/动态提示词切换）
-│
-├── rag/                            # RAG 检索增强
-│   ├── vector_store.py             #   Chroma 向量库 · 文档加载 · MD5 去重
-│   └── rag_service.py              #   RAG 检索 → LLM 总结服务
-│
-├── model/
-│   └── factory.py                  # 模型工厂（ChatTongyi + DashScopeEmbedding）
-│
-├── config/                         # YAML 配置文件
-│   ├── agent.yml                   #   Agent 行为与工具配置
-│   ├── chroma.yml                  #   向量库与检索参数
-│   ├── prompts.yml                 #   提示词模板
-│   └── rag.yml                     #   RAG 模型与参数
-│
-├── prompts/                        # 提示词模板
-│   ├── main_prompt.txt             #   普通问答 System Prompt
-│   ├── rag_summarize.txt           #   RAG 总结 Prompt
-│   └── report_prompt.txt           #   报告生成 System Prompt
-│
-├── utils/                          # 工具函数
-│   ├── config_handler.py           #   YAML 配置加载
-│   ├── file_handler.py             #   文件解析（PDF/TXT）
-│   ├── logger_handler.py           #   日志管理
-│   ├── path_tool.py                #   路径工具
-│   └── prompt_loader.py            #   提示词加载
-│
-├── data/                           # 知识库文档（扫地机器人相关）
-├── assets/                         # 效果展示截图
-├── app.py                          # Streamlit 应用入口
-├── requirements.txt
-└── README.md
+```text
+run_started → tool_started → tool_finished → citations → token* → run_finished
 ```
 
-## 配置说明
+异常统一发送 `error` 事件。前端以同一协议同时驱动回答文本、引用抽屉和 Agent 路径面板。
 
-项目通过 `config/` 目录下的 YAML 文件统一管理配置：
+请求示例：
 
-| 文件 | 说明 |
-|---|---|
-| `rag.yml` | 对话模型名称、Embedding 模型名称 |
-| `chroma.yml` | Chroma 持久化路径、分块大小、检索 Top-K、支持的文件类型 |
-| `prompts.yml` | 各场景提示词模板文件路径 |
-| `agent.yml` | Agent 超时时间、外部数据路径等 |
+```bash
+curl -N http://localhost:8000/api/v1/chat/stream \
+  -H "Authorization: Bearer <access_token>" \
+  -H "Content-Type: application/json" \
+  -d '{"conversation_id":"<id>","message":"机器人无法回充，如何排查？","confirm_action":false}'
+```
 
-首次运行只需确保 **DashScope API Key 已设置** 且 `data/` 目录下有知识库文档即可。
+## 测试与评测
+
+```bash
+pytest --cov=app --cov-report=term-missing
+cd frontend && npm run build
+```
+
+运行无外部服务依赖的意图路由评测：
+
+```bash
+set PYTHONPATH=backend
+python evaluation/run_eval.py
+```
+
+知识库完成索引后运行 Recall@5：
+
+```bash
+python evaluation/run_eval.py --retrieval
+```
+
+当前 Docker 离线演示模式实测（48 条总样本，其中 20 条检索标注）：
+
+| 配置 | Recall@5 |
+| --- | ---: |
+| Dense | 0.90 |
+| Dense + BM25 + RRF | **1.00** |
+| Dense + BM25 + RRF + Fake Rerank | 0.85 |
+
+路由成功率 100%，知识回答引用覆盖率 100%。离线 Fake Rerank 仅用于可重复回归；接入 Qwen3-Rerank 后应重新运行真实模型评测，而不是沿用此分数。
+
+验收目标：
+
+- 意图/工具路由成功率 ≥ 90%
+- Recall@5 ≥ 0.85
+- 知识库回答引用覆盖率 100%
+- 核心后端测试覆盖率 ≥ 80%
+
+## 工程结构
+
+```text
+backend/app/
+├── api/          # 认证、会话、聊天、反馈、知识库接口
+├── ai/           # Provider、受控 ReAct、LangGraph 工作流、混合检索
+├── core/         # 配置、安全与结构化日志
+├── db/           # SQLAlchemy 模型、Session、种子数据
+├── services/     # 对话与文档应用服务
+└── workers/      # Celery 索引任务
+
+frontend/src/
+├── views/        # 登录、客服工作台、知识库运营
+├── services/     # HTTP 与 SSE 客户端
+└── stores/       # Pinia 登录状态
+
+evaluation/       # 中文评测数据与可重复执行脚本
+docs/             # 架构取舍与面试讲解材料
+```
+
+## 关键设计取舍
+
+- **不让 Agent 控制一切**：报告查询顺序固定，确定性流程比自由工具调用更可靠。
+- **不展示思维链**：展示可核验的工具事件、耗时和引用即可满足调试与解释需求。
+- **不直接相加检索分数**：Dense 与 BM25 分数尺度不同，通过 RRF 使用排名融合。
+- **外部平台可选**：没有 LangSmith 账号也能使用日志和 Prometheus；配置 Key 后可启用更完整追踪。
+- **模型可替换**：默认百炼，同时通过 OpenAI 兼容协议切换其他模型，测试使用确定性 Fake Provider。
 
 ## License
 
-MIT © [lhh737](https://github.com/lhh737)
+[MIT](LICENSE)
